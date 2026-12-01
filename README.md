@@ -18,5 +18,5 @@ The public web app for DJ SLICK's text-to-screen show. One link, four views:
 ## Notes
 
 - The database is in test mode (open read/write) until **Dec 30, 2026**. Before then, set rules that fit a public guest book (open writes for submissions, DJ approval gates what shows on screen).
-- The DJ console has **no PIN** in this build — anyone with the `#/dj` link can approve or delete. Give guests only the base link.
+- The DJ console is PIN-locked (default PIN **1234** — change it from the console's toolbar). Guests who open `#/dj` see only the sign-in screen. Give guests only the base link anyway.
 - Photos are compressed in the browser (max 1024px JPEG) before upload.

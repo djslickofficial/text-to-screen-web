@@ -167,6 +167,9 @@
         border-radius: var(--radius); padding: 14px 16px; font-weight: 600; margin-bottom: 22px;
       }
       .locked-banner.show { display: block; }
+      #djLockOverlay { position: fixed; inset: 0; background: var(--bg); z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; }
+      #djLockOverlay.show { display: flex; }
+      #djLockOverlay .card { max-width: 420px; width: 100%; text-align: center; }
       .now-strip {
         display: none; align-items: center; gap: 14px;
         background: var(--chrome); color: #f4f1e8;
@@ -327,6 +330,16 @@
 
       <!-- ================= DJ CONSOLE ================= -->
       <section class="view" id="view-dj" hidden>
+        <div id="djLockOverlay">
+          <div class="card">
+            <h2>DJ sign-in</h2>
+            <p class="lede" style="text-align:center">This console is for the DJ only. Enter the PIN to open the approve queue.</p>
+            <input type="password" id="djPinInput" placeholder="PIN" inputmode="numeric" maxlength="12" style="text-align:center;font-size:20px;letter-spacing:6px">
+            <button type="button" class="btn primary" id="djUnlockBtn" style="width:100%;margin-top:12px">Unlock</button>
+            <p id="djPinError" style="color:var(--danger);font-weight:700;display:none;margin-top:10px">Wrong PIN.</p>
+            <p style="color:var(--ink-soft);font-size:13px;margin-top:12px">Default PIN is 1234 — change it from the console once you're in.</p>
+          </div>
+        </div>
         <h1 class="display">DJ Console</h1>
         <p class="lede">Approve shout-outs as they come in. Approved ones rotate on the big screen and the overlay automatically — or pin one up yourself.</p>
 
@@ -345,6 +358,8 @@
           </select>
           <span class="spacer"></span>
           <button type="button" class="btn danger" id="endNightBtn">End night — clear all</button>
+          <input type="password" id="newPinInput" placeholder="New PIN" inputmode="numeric" maxlength="12" style="width:110px">
+          <button type="button" class="btn small" id="changePinBtn">Change PIN</button>
         </div>
 
         <div class="now-strip" id="nowStrip">
@@ -407,6 +422,8 @@
 
       /* ---------------- data layer (Firebase Realtime Database REST) ---------------- */
       var dbLocked = false;
+      var djPin = "1234";
+      var djUnlocked = sessionStorage.getItem("tts-dj") === "1";
       function dbReq(method, path, body) {
         var opts = { method: method, headers: { "Content-Type": "application/json" } };
         if (body !== undefined) opts.body = JSON.stringify(body);
@@ -494,11 +511,43 @@
           else links[i].removeAttribute("aria-current");
         }
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-        if (v === "dj") { refreshConsole(); pollTimer = setInterval(refreshConsole, 2500); }
+        if (v === "dj") { document.getElementById("djLockOverlay").classList.toggle("show", !djUnlocked); if (djUnlocked) { refreshConsole(); pollTimer = setInterval(refreshConsole, 2500); } }
         if (v === "screen" || v === "overlay") { refreshStage(); pollTimer = setInterval(refreshStage, 1500); }
         if (v === "guest") { ping(); }
       }
       window.addEventListener("hashchange", route);
+
+      dbReq("GET", "/settings").then(function (s) { if (s && s.djPin) djPin = String(s.djPin); }).catch(function () {});
+      function unlockDj() {
+        var input = document.getElementById("djPinInput");
+        var err = document.getElementById("djPinError");
+        if (input.value.trim() === djPin) {
+          djUnlocked = true;
+          sessionStorage.setItem("tts-dj", "1");
+          document.getElementById("djLockOverlay").classList.remove("show");
+          err.style.display = "none";
+          input.value = "";
+          route();
+        } else {
+          err.style.display = "block";
+          input.value = "";
+          input.focus();
+        }
+      }
+      document.getElementById("djUnlockBtn").addEventListener("click", unlockDj);
+      document.getElementById("djPinInput").addEventListener("keydown", function (e) { if (e.key === "Enter") unlockDj(); });
+      document.getElementById("changePinBtn").addEventListener("click", function () {
+        var next = document.getElementById("newPinInput").value.trim();
+        if (next.length < 4) { alert("PIN needs at least 4 digits."); return; }
+        var btn = document.getElementById("changePinBtn");
+        btn.disabled = true;
+        dbReq("PATCH", "/settings", { djPin: next }).then(function () {
+          djPin = next;
+          document.getElementById("newPinInput").value = "";
+          btn.textContent = "PIN saved";
+          setTimeout(function () { btn.textContent = "Change PIN"; btn.disabled = false; }, 2000);
+        }).catch(function () { alert("Could not save the PIN — check your connection."); btn.disabled = false; });
+      });
 
       function ping() {
         dbReq("GET", "/screen").then(function () {
