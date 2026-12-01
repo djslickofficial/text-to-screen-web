@@ -276,6 +276,10 @@
         border-radius: 12px; padding: 1.8vh 1.6vw;
       }
       .feed-row.now { border-left-color: var(--accent); background: rgba(255,255,255,.1); }
+      /* Chat-box style: a new shout slides up and fades in at the bottom,
+         like a live chat feed — older ones stack above it. */
+      .feed-row.chat-new { animation: chat-in .45s ease-out; }
+      @keyframes chat-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
       .feed-row .fr-body { flex: 1; min-width: 0; }
       .feed-row .fr-meta {
         display: flex; justify-content: space-between; gap: 2vw;
@@ -1086,6 +1090,9 @@
 
       var feedSig = "";
       var screenKey = "__none__";
+      var shownChatIds = {}; /* feed rows that already slid in — no re-animate */
+      var seenPhotoIds = {}; /* photo messages already queued for spotlight */
+      var newPhotoQueue = []; /* just-approved photo ids, first in line */
       function refreshStage() {
         if (currentView !== "screen" && currentView !== "overlay") return;
         if (!djUnlocked) return;
@@ -1120,9 +1127,13 @@
         if (sig === feedSig) return;
         feedSig = sig;
         while (screenFeed.firstChild) screenFeed.removeChild(screenFeed.firstChild);
-        approvedNewest.slice(0, 6).forEach(function (r) {
+        /* Chat-box order: oldest of the last six at the top, newest at the
+           bottom — a new shout slides in at the bottom like live chat. */
+        approvedNewest.slice(0, 6).reverse().forEach(function (r) {
           var row = document.createElement("div");
-          row.className = "feed-row" + (r.id === nowId ? " now" : "");
+          var isNew = !shownChatIds[r.id];
+          shownChatIds[r.id] = true;
+          row.className = "feed-row" + (r.id === nowId ? " now" : "") + (isNew ? " chat-new" : "");
           var body = document.createElement("div");
           body.className = "fr-body";
           var meta = document.createElement("div");
@@ -1152,9 +1163,10 @@
           screenFeed.appendChild(row);
         });
       }
-      /* Jammtext-style big screen: a live feed of approved shout-outs,
-         a full-screen Picture Rewind spotlight for photos, and a QR slide
-         that points the crowd at the website (no phone number). */
+      /* Big screen: a live CHAT feed of approved shout-outs (newest slides
+         in at the bottom like a Streamlabs chat box), a full-screen Picture
+         Rewind spotlight for photos, and a QR slide that points the crowd
+         at the website (no phone number). */
       /* One cycle for the screen AND the overlay, so both show the same
          picture at the same time: feed -> spotlight -> QR, then around.
          The spotlight moves to a DIFFERENT photo every cycle — never the
@@ -1180,6 +1192,14 @@
         var t = Date.now() % cycle;
         if (t < feedMs) return { mode: "feed", spotItem: null, approved: approved, photos: photos, feedMsg: pickCurrent(state) };
         if (photos.length && t < feedMs + spotMs) {
+          /* A picture that was just approved jumps the line: it pops up
+             large first, then the rotation carries on. */
+          var queued = null;
+          while (newPhotoQueue.length && !queued) {
+            var qid = newPhotoQueue.shift();
+            for (var j = 0; j < photos.length; j++) { if (photos[j].id === qid) { queued = photos[j]; break; } }
+          }
+          if (queued) return { mode: "spot", spotItem: queued, approved: approved, photos: photos, feedMsg: pickCurrent(state) };
           var cycleNo = Math.floor(Date.now() / cycle);
           return { mode: "spot", spotItem: photos[cycleNo % photos.length], approved: approved, photos: photos, feedMsg: pickCurrent(state) };
         }
@@ -1189,6 +1209,10 @@
         setText(screenTitle, state.settings.screenTitle);
         setText(screenInvite, state.settings.screenInvite);
         setText(qrHeadline, state.settings.qrHeadline);
+        /* A photo that just got approved jumps the spotlight queue. */
+        state.requests.forEach(function (r) {
+          if (r.status === "approved" && r.photo && !seenPhotoIds[r.id]) { seenPhotoIds[r.id] = true; newPhotoQueue.push(r.id); }
+        });
         var cyc = computeCycle(state);
         var mode = cyc.mode, spotItem = cyc.spotItem, approved = cyc.approved;
         var key = mode + "|" + (spotItem ? spotItem.id : "") + "|" + approved.map(function (r) { return r.id; }).join(",");
