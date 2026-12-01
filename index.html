@@ -292,6 +292,7 @@
       .spot { flex: 1; min-height: 0; display: flex; flex-direction: column; }
       .spot .spot-photo { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
       .spot .spot-photo img { max-width: 100%; max-height: 100%; object-fit: contain; animation: kenburns 12s ease-in-out infinite alternate; }
+      .feed-row img.fr-thumb, .spot .spot-photo img, .overlay-spot img { opacity: var(--photo-op, 1); }
       .spot.no-photo { justify-content: center; }
       .spot.no-photo .spot-photo { display: none; }
       .spot .spot-cap { background: #000; padding: 2.4vh 0 0; }
@@ -448,8 +449,9 @@
           <label class="set-row"><span>Screen name</span><input id="setTitle" maxlength="40" value="DJ SLICK"></label>
           <label class="set-row"><span>Invite line</span><input id="setInvite" maxlength="60" value="Send a shout-out"></label>
           <label class="set-row"><span>QR headline</span><input id="setQr" maxlength="80" value="Scan to send a shout-out to this screen"></label>
-          <div class="set-row"><span>Photo spotlight</span><select id="setSpotSecs"><option value="6">6 sec</option><option value="10" selected>10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option></select></div>
+          <div class="set-row"><span>Photo spotlight</span><select id="setSpotSecs"><option value="6" selected>6 sec</option><option value="10">10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option></select></div>
           <div class="set-row"><span>QR slide</span><select id="setQrSecs"><option value="5">5 sec</option><option value="8" selected>8 sec</option><option value="12">12 sec</option><option value="20">20 sec</option></select></div>
+          <label class="set-row"><span>Photo opacity</span><span><input type="range" id="setPhotoOp" min="10" max="100" step="5" value="100" style="width:130px;vertical-align:middle"> <span id="setPhotoOpVal">100%</span></span></label>
           <button type="button" class="btn primary" id="saveScreenBtn">Save screen settings</button>
           <span class="save-note" id="screenSaveNote"></span>
         </div>
@@ -662,15 +664,16 @@
       });
 
       /* ---------------- big screen settings (editable from the console) ---------------- */
-      var SCREEN_DEFAULTS = { screenTitle: "DJ SLICK", screenInvite: "Send a shout-out", qrHeadline: "Scan to send a shout-out to this screen", spotSecs: 10, qrSecs: 8 };
+      var SCREEN_DEFAULTS = { screenTitle: "DJ SLICK", screenInvite: "Send a shout-out", qrHeadline: "Scan to send a shout-out to this screen", spotSecs: 6, qrSecs: 8, photoOpacity: 1 };
       function screenSettings(s) {
         s = s || {};
         return {
           screenTitle: typeof s.screenTitle === "string" && s.screenTitle.trim() ? s.screenTitle : SCREEN_DEFAULTS.screenTitle,
           screenInvite: typeof s.screenInvite === "string" && s.screenInvite.trim() ? s.screenInvite : SCREEN_DEFAULTS.screenInvite,
           qrHeadline: typeof s.qrHeadline === "string" && s.qrHeadline.trim() ? s.qrHeadline : SCREEN_DEFAULTS.qrHeadline,
-          spotSecs: [6, 10, 15, 20].indexOf(s.spotSecs) >= 0 ? s.spotSecs : 10,
-          qrSecs: [5, 8, 12, 20].indexOf(s.qrSecs) >= 0 ? s.qrSecs : 8
+          spotSecs: [6, 10, 15, 20].indexOf(s.spotSecs) >= 0 ? s.spotSecs : 6,
+          qrSecs: [5, 8, 12, 20].indexOf(s.qrSecs) >= 0 ? s.qrSecs : 8,
+          photoOpacity: typeof s.photoOpacity === "number" ? Math.min(1, Math.max(0.1, s.photoOpacity)) : 1
         };
       }
       function loadScreenSettings(s) {
@@ -680,6 +683,8 @@
         document.getElementById("setQr").value = v.qrHeadline;
         document.getElementById("setSpotSecs").value = String(v.spotSecs);
         document.getElementById("setQrSecs").value = String(v.qrSecs);
+        document.getElementById("setPhotoOp").value = String(Math.round(v.photoOpacity * 100));
+        document.getElementById("setPhotoOpVal").textContent = Math.round(v.photoOpacity * 100) + "%";
       }
       document.getElementById("saveScreenBtn").addEventListener("click", function () {
         var btn = document.getElementById("saveScreenBtn");
@@ -688,14 +693,18 @@
           screenTitle: document.getElementById("setTitle").value.trim() || SCREEN_DEFAULTS.screenTitle,
           screenInvite: document.getElementById("setInvite").value.trim() || SCREEN_DEFAULTS.screenInvite,
           qrHeadline: document.getElementById("setQr").value.trim() || SCREEN_DEFAULTS.qrHeadline,
-          spotSecs: parseInt(document.getElementById("setSpotSecs").value, 10) || 10,
-          qrSecs: parseInt(document.getElementById("setQrSecs").value, 10) || 8
+          spotSecs: parseInt(document.getElementById("setSpotSecs").value, 10) || 6,
+          qrSecs: parseInt(document.getElementById("setQrSecs").value, 10) || 8,
+          photoOpacity: Math.min(1, Math.max(0.1, (parseInt(document.getElementById("setPhotoOp").value, 10) || 100) / 100))
         };
         btn.disabled = true;
         dbReq("PATCH", "/settings", body).then(function () {
           note.textContent = "Saved — the big screen picks it up in a few seconds.";
           setTimeout(function () { note.textContent = ""; btn.disabled = false; }, 3000);
         }).catch(function () { alert("Could not save — check your connection."); btn.disabled = false; });
+      });
+      document.getElementById("setPhotoOp").addEventListener("input", function () {
+        document.getElementById("setPhotoOpVal").textContent = this.value + "%";
       });
 
       function ping() {
@@ -1045,6 +1054,7 @@
       var ltFrom = document.getElementById("ltFrom");
       var ltMsg = document.getElementById("ltMsg");
       var lastShownKey = "__none__";
+      var pinId = null, pinSince = 0;
 
       var feedSig = "";
       var screenKey = "__none__";
@@ -1052,12 +1062,23 @@
         if (currentView !== "screen" && currentView !== "overlay") return;
         fetchState().then(function (state) {
           setConn("live", "Live");
+          document.documentElement.style.setProperty("--photo-op", state.settings.photoOpacity);
+          // A pinned picture never sticks: 6 seconds on screen, then it
+          // goes back to rotation and the next picture gets its turn.
+          if (state.screen.currentId) {
+            if (pinId !== state.screen.currentId) { pinId = state.screen.currentId; pinSince = Date.now(); }
+            else if (Date.now() - pinSince > 6000) {
+              pinId = null; pinSince = 0;
+              state.screen.currentId = null; state.screen.rotation = true;
+              dbReq("PATCH", "/screen", { currentId: null, rotation: true }).catch(handleDbError);
+            }
+          } else { pinId = null; pinSince = 0; }
           if (currentView === "screen") { renderScreen(state); return; }
-          var cur = pickCurrent(state);
-          var key = cur ? cur.id + "|" + cur.message + "|" + cur.name : "__idle__";
+          var cyc = computeCycle(state);
+          var key = cyc.mode + "|" + (cyc.spotItem ? cyc.spotItem.id : "") + "|" + (cyc.feedMsg ? cyc.feedMsg.id : "");
           if (key === lastShownKey) return;
           lastShownKey = key;
-          renderOverlay(cur);
+          renderOverlay(cyc);
         }).catch(function (e) { handleDbError(e); });
       }
       function showScreenMode(mode) {
@@ -1105,10 +1126,13 @@
       /* Jammtext-style big screen: a live feed of approved shout-outs,
          a full-screen Picture Rewind spotlight for photos, and a QR slide
          that points the crowd at the website (no phone number). */
-      function renderScreen(state) {
-        setText(screenTitle, state.settings.screenTitle);
-        setText(screenInvite, state.settings.screenInvite);
-        setText(qrHeadline, state.settings.qrHeadline);
+      /* One cycle for the screen AND the overlay, so both show the same
+         picture at the same time: feed -> spotlight -> QR, then around.
+         The spotlight moves to a DIFFERENT photo every cycle — never the
+         same one twice running when there is more than one — and a pinned
+         picture is only a jump to the front of the line, never a hold:
+         the pin is released after 6 seconds (see refreshStage). */
+      function computeCycle(state) {
         var approved = state.requests.filter(function (r) { return r.status === "approved"; });
         approved.sort(function (a, b) { return b.ts - a.ts; });
         var photos = approved.filter(function (r) { return !!r.photo; });
@@ -1118,19 +1142,26 @@
             if (approved[i].id === state.screen.currentId) pinned = approved[i];
           }
         }
-        var mode, spotItem = null;
-        if (pinned) { mode = "spot"; spotItem = pinned; }
-        else if (!approved.length) { mode = "qr"; }
-        else if (state.screen.rotation === false) { mode = "qr"; }
-        else {
-          var feedMs = state.screen.durationSec * 1000;
-          var spotMs = state.settings.spotSecs * 1000, qrMs = state.settings.qrSecs * 1000;
-          var cycle = feedMs + (photos.length ? spotMs : 0) + qrMs;
-          var t = Date.now() % cycle;
-          if (t < feedMs) mode = "feed";
-          else if (photos.length && t < feedMs + spotMs) { mode = "spot"; spotItem = photos[0]; }
-          else mode = "qr";
+        if (pinned) return { mode: "spot", spotItem: pinned, approved: approved, photos: photos, feedMsg: pinned };
+        if (!approved.length) return { mode: "qr", spotItem: null, approved: approved, photos: photos, feedMsg: null };
+        if (state.screen.rotation === false) return { mode: "qr", spotItem: null, approved: approved, photos: photos, feedMsg: null };
+        var feedMs = state.screen.durationSec * 1000;
+        var spotMs = state.settings.spotSecs * 1000, qrMs = state.settings.qrSecs * 1000;
+        var cycle = feedMs + (photos.length ? spotMs : 0) + qrMs;
+        var t = Date.now() % cycle;
+        if (t < feedMs) return { mode: "feed", spotItem: null, approved: approved, photos: photos, feedMsg: pickCurrent(state) };
+        if (photos.length && t < feedMs + spotMs) {
+          var cycleNo = Math.floor(Date.now() / cycle);
+          return { mode: "spot", spotItem: photos[cycleNo % photos.length], approved: approved, photos: photos, feedMsg: pickCurrent(state) };
         }
+        return { mode: "qr", spotItem: null, approved: approved, photos: photos, feedMsg: pickCurrent(state) };
+      }
+      function renderScreen(state) {
+        setText(screenTitle, state.settings.screenTitle);
+        setText(screenInvite, state.settings.screenInvite);
+        setText(qrHeadline, state.settings.qrHeadline);
+        var cyc = computeCycle(state);
+        var mode = cyc.mode, spotItem = cyc.spotItem, approved = cyc.approved;
         var key = mode + "|" + (spotItem ? spotItem.id : "") + "|" + approved.map(function (r) { return r.id; }).join(",");
         screenIdle.style.display = "none";
         screenLive.classList.add("on");
@@ -1154,32 +1185,40 @@
           screenSpot.classList.add("anim-in");
         }
       }
-      function renderOverlay(cur) {
-        if (!cur) { lowerThird.classList.remove("on"); overlaySpot.hidden = true; return; }
-        if (cur.photo) {
+      /* The overlay mirrors the big screen's cycle: lower-third while the
+         screen is on the feed, the same big photo while it spotlights,
+         nothing while it shows the QR slide. A picture never sits on
+         the video longer than the spotlight's 6 seconds. */
+      function renderOverlay(cyc) {
+        if (cyc.mode === "spot" && cyc.spotItem && cyc.spotItem.photo) {
           lowerThird.classList.remove("on");
           overlaySpot.hidden = false;
-          ovSpotImg.src = cur.photo;
-          ovSpotFrom.textContent = cur.name || "";
-          ovSpotFrom.style.display = cur.name ? "block" : "none";
-          if (cur.name) ovSpotFrom.style.color = nameColor(cur.name);
-          ovSpotMsg.textContent = cur.message;
+          ovSpotImg.src = cyc.spotItem.photo;
+          ovSpotFrom.textContent = cyc.spotItem.name || "";
+          ovSpotFrom.style.display = cyc.spotItem.name ? "block" : "none";
+          if (cyc.spotItem.name) ovSpotFrom.style.color = nameColor(cyc.spotItem.name);
+          ovSpotMsg.textContent = cyc.spotItem.message;
           overlaySpot.classList.remove("anim-in");
           void overlaySpot.offsetWidth;
           overlaySpot.classList.add("anim-in");
           return;
         }
+        if (cyc.mode === "feed" && cyc.feedMsg) {
+          overlaySpot.hidden = true;
+          lowerThird.classList.add("on");
+          lowerThird.classList.remove("has-photo");
+          ltImg.removeAttribute("src");
+          ltFrom.textContent = cyc.feedMsg.name || "";
+          ltFrom.style.display = cyc.feedMsg.name ? "block" : "none";
+          if (cyc.feedMsg.name) ltFrom.style.color = nameColor(cyc.feedMsg.name);
+          ltMsg.textContent = cyc.feedMsg.message;
+          lowerThird.classList.remove("anim-in");
+          void lowerThird.offsetWidth;
+          lowerThird.classList.add("anim-in");
+          return;
+        }
+        lowerThird.classList.remove("on");
         overlaySpot.hidden = true;
-        lowerThird.classList.add("on");
-        lowerThird.classList.remove("has-photo");
-        ltImg.removeAttribute("src");
-        ltFrom.textContent = cur.name || "";
-        ltFrom.style.display = cur.name ? "block" : "none";
-        if (cur.name) ltFrom.style.color = nameColor(cur.name);
-        ltMsg.textContent = cur.message;
-        lowerThird.classList.remove("anim-in");
-        void lowerThird.offsetWidth;
-        lowerThird.classList.add("anim-in");
       }
 
       route();
