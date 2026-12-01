@@ -162,6 +162,7 @@
         background: var(--bg); color: var(--ink); padding: 8px 10px;
       }
       .toolbar label { font-weight: 700; font-size: 14px; }
+      .keys-hint { font-size: 12px; color: #9a9aa2; margin: 8px 0 0; }
       .locked-banner {
         display: none; border: 1.5px solid var(--danger); color: var(--danger);
         border-radius: var(--radius); padding: 14px 16px; font-weight: 600; margin-bottom: 22px;
@@ -244,6 +245,9 @@
       }
       .anim-in { animation: rise .45s ease-out; }
       @keyframes rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+      @keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.07); } }
+      .stage .live.has-photo .photo-bg { animation: kenburns 16s ease-in-out infinite alternate; }
+      .stage .live.has-photo .caption .photo-card { animation: kenburns 12s ease-in-out infinite alternate; }
 
       /* ---------- overlay (transparent, for MixEmergency Syphon capture) ---------- */
       body.view-overlay { background: transparent; }
@@ -356,11 +360,13 @@
             <option value="20">20 sec</option>
             <option value="30">30 sec</option>
           </select>
+          <button type="button" class="btn toggle-btn" id="soundToggle" aria-pressed="true">Sound: On</button>
           <span class="spacer"></span>
           <button type="button" class="btn danger" id="endNightBtn">End night — clear all</button>
           <input type="password" id="newPinInput" placeholder="New PIN" inputmode="numeric" maxlength="12" style="width:110px">
           <button type="button" class="btn small" id="changePinBtn">Change PIN</button>
         </div>
+        <div class="keys-hint">Keys: <b>A</b> approve first · <b>R</b> reject first · <b>S</b> show first approved — new shout-outs ding when Sound is on.</div>
 
         <div class="now-strip" id="nowStrip">
           <span class="tag">On screen</span>
@@ -665,6 +671,26 @@
       var lastState = null;
       var endNightArmed = false;
 
+      // New-shout-out ding: a short two-note beep when the waiting queue
+      // grows, so the DJ hears it without watching the console. Sound on
+      // by default; the Sound toggle in the toolbar turns it off.
+      var soundOn = true;
+      var lastPendingCount = -1;
+      var dingCtx = null;
+      function ding() {
+        if (!soundOn) return;
+        try {
+          if (!dingCtx) dingCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (dingCtx.state === "suspended") dingCtx.resume();
+          var o = dingCtx.createOscillator(), g = dingCtx.createGain();
+          o.type = "sine"; o.frequency.value = 880;
+          g.gain.setValueAtTime(0.1, dingCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, dingCtx.currentTime + 0.4);
+          o.connect(g); g.connect(dingCtx.destination);
+          o.start(); o.stop(dingCtx.currentTime + 0.45);
+        } catch (e) {}
+      }
+
       // Twitch-style name colors: each guest gets one color from the
       // palette, picked from their name, so the same person always shows
       // in the same color. Same palette and hash as the Mac app.
@@ -697,8 +723,10 @@
         }
         var body = el("div", "body");
         body.appendChild(el("div", "msg", r.message));
-        var meta = (r.name ? r.name + " · " : "") + timeAgo(r.ts);
-        body.appendChild(el("div", "meta", meta));
+        var meta = el("div", "meta");
+        if (r.name) { var nm = el("span", null, r.name + " · "); nm.style.color = nameColor(r.name); nm.style.fontWeight = "700"; meta.appendChild(nm); }
+        meta.appendChild(document.createTextNode(timeAgo(r.ts)));
+        body.appendChild(meta);
         var actions = el("div", "actions");
         if (kind === "pending") {
           var ap = el("button", "btn primary small", "Approve");
@@ -751,6 +779,8 @@
           var approved = state.requests.filter(function (r) { return r.status === "approved"; });
           pendingCount.textContent = pending.length;
           approvedCount.textContent = approved.length;
+          if (lastPendingCount >= 0 && pending.length > lastPendingCount) ding();
+          lastPendingCount = pending.length;
           pendingList.innerHTML = "";
           pending.forEach(function (r) { pendingList.appendChild(reqCard(r, "pending", cur ? cur.id : null)); });
           pendingEmpty.style.display = pending.length ? "none" : "block";
@@ -759,7 +789,9 @@
           approvedEmpty.style.display = approved.length ? "none" : "block";
           if (cur) {
             nowStrip.classList.add("show");
-            nowText.textContent = (cur.name ? cur.name + " — " : "") + cur.message;
+            nowText.innerHTML = "";
+            if (cur.name) { var nn = el("span", null, cur.name + " — "); nn.style.color = nameColor(cur.name); nn.style.fontWeight = "700"; nowText.appendChild(nn); }
+            nowText.appendChild(document.createTextNode(cur.message));
             if (cur.photo) { nowImg.src = cur.photo; nowImg.hidden = false; }
             else nowImg.hidden = true;
           } else {
@@ -779,6 +811,32 @@
       durSelect.addEventListener("change", function () {
         dbReq("PATCH", "/screen", { durationSec: parseInt(durSelect.value, 10) })
           .then(refreshConsole).catch(handleDbError);
+      });
+      var soundToggle = document.getElementById("soundToggle");
+      soundToggle.addEventListener("click", function () {
+        soundOn = !soundOn;
+        soundToggle.textContent = "Sound: " + (soundOn ? "On" : "Off");
+        soundToggle.setAttribute("aria-pressed", soundOn ? "true" : "false");
+        if (soundOn) ding();
+      });
+      // Keyboard shortcuts for the DJ: A approve first waiting, R reject
+      // first waiting, S show first approved. Ignored while typing in a
+      // field or when the console isn't the open view.
+      document.addEventListener("keydown", function (e) {
+        if (currentView !== "dj") return;
+        var tag = (document.activeElement && document.activeElement.tagName) || "";
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (!lastState) return;
+        var k = (e.key || "").toLowerCase();
+        var pending = lastState.requests.filter(function (r) { return r.status === "pending"; });
+        var approved = lastState.requests.filter(function (r) { return r.status === "approved"; });
+        if (k === "a" && pending.length) {
+          dbReq("PATCH", "/requests/" + pending[0].id, { status: "approved" }).then(refreshConsole).catch(handleDbError);
+        } else if (k === "r" && pending.length) {
+          dbReq("DELETE", "/requests/" + pending[0].id).then(refreshConsole).catch(handleDbError);
+        } else if (k === "s" && approved.length) {
+          dbReq("PATCH", "/screen", { currentId: approved[0].id, rotation: false }).then(refreshConsole).catch(handleDbError);
+        }
       });
       document.getElementById("clearScreenBtn").addEventListener("click", function () {
         dbReq("PATCH", "/screen", { currentId: null, rotation: false })
