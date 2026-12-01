@@ -665,6 +665,15 @@
       var lastState = null;
       var endNightArmed = false;
 
+      // Twitch-style name colors: each guest gets one color from the
+      // palette, picked from their name, so the same person always shows
+      // in the same color. Same palette and hash as the Mac app.
+      var NAME_COLORS = ["#E64A4D", "#2F7DE1", "#2FA34F", "#8C5CF6", "#F76B14", "#0A9E9E", "#D6336B", "#8C592B", "#DB2645", "#4F45E6", "#1F9E7A", "#66A30D"];
+      function nameColor(name) {
+        var h = 0;
+        for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+        return NAME_COLORS[((h % NAME_COLORS.length) + NAME_COLORS.length) % NAME_COLORS.length];
+      }
       function timeAgo(ts) {
         if (!ts) return "";
         var s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
@@ -832,6 +841,7 @@
         else { screenBg.hidden = true; screenBg.removeAttribute("src"); screenCard.removeAttribute("src"); }
         screenFrom.textContent = cur.name ? "From " + cur.name : "";
         screenFrom.style.display = cur.name ? "block" : "none";
+        if (cur.name) screenFrom.style.color = nameColor(cur.name);
         screenMsg.textContent = cur.message;
         screenCaption.classList.remove("anim-in");
         void screenCaption.offsetWidth;
@@ -844,6 +854,7 @@
         if (cur.photo) ltImg.src = cur.photo; else ltImg.removeAttribute("src");
         ltFrom.textContent = cur.name || "";
         ltFrom.style.display = cur.name ? "block" : "none";
+        if (cur.name) ltFrom.style.color = nameColor(cur.name);
         ltMsg.textContent = cur.message;
         lowerThird.classList.remove("anim-in");
         void lowerThird.offsetWidth;
