@@ -269,13 +269,15 @@
       .screen-head .sh-invite { min-width: 0; overflow-wrap: anywhere; }
       .stage .live .screen-body { position: absolute; inset: 0; padding: 11.5vh 4vw 4vh; display: flex; flex-direction: column; }
       .feed[hidden], .spot[hidden], .qrslide[hidden] { display: none; }
-      .feed { display: flex; flex-direction: column; gap: 2.2vh; overflow: hidden; }
+      .feed { display: flex; flex-direction: column; justify-content: flex-end; gap: 1.4vh; overflow: hidden; }
+      /* Chat-box look (like the Streamlabs chat box): flat lines on black,
+         no cards — coloured name, plain white message, bottom-anchored. */
       .feed-row {
-        display: flex; gap: 2.5vw; align-items: flex-start;
-        background: rgba(255,255,255,.06); border-left: 6px solid transparent;
-        border-radius: 12px; padding: 1.8vh 1.6vw;
+        display: flex; gap: 2vw; align-items: flex-start;
+        background: transparent; border-left: 6px solid transparent;
+        padding: 1vh 0.8vw;
       }
-      .feed-row.now { border-left-color: var(--accent); background: rgba(255,255,255,.1); }
+      .feed-row.now { border-left-color: var(--accent); background: rgba(255,255,255,.07); }
       /* Chat-box style: a new shout slides up and fades in at the bottom,
          like a live chat feed — older ones stack above it. */
       .feed-row.chat-new { animation: chat-in .45s ease-out; }
@@ -286,11 +288,11 @@
         font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
         font-size: clamp(13px, 1.6vw, 22px); color: #c9c9cf; margin-bottom: 6px;
       }
-      .feed-row .fr-meta .fr-name { overflow-wrap: anywhere; }
+      .feed-row .fr-meta .fr-name { overflow-wrap: anywhere; text-transform: none; letter-spacing: .02em; }
       .feed-row .fr-meta .fr-time { flex: none; }
       .feed-row .fr-msg {
-        font-family: "Anton", sans-serif; text-transform: uppercase;
-        font-size: clamp(22px, 3.4vw, 52px); line-height: 1.08; overflow-wrap: anywhere;
+        font-family: "Archivo", system-ui, sans-serif; font-weight: 600;
+        font-size: clamp(18px, 2.4vw, 34px); line-height: 1.25; color: #fff; overflow-wrap: anywhere;
       }
       .feed-row img.fr-thumb {
         width: clamp(90px, 11vw, 190px); aspect-ratio: 1; object-fit: cover;
