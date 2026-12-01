@@ -336,6 +336,12 @@
         color: var(--accent-bright); font-size: 15px; margin-bottom: 3px;
       }
       .lower-third .msg { font-weight: 800; font-size: clamp(20px, 2.6vw, 34px); line-height: 1.15; overflow-wrap: anywhere; }
+      .overlay-spot { position: absolute; inset: 0; display: flex; flex-direction: column; }
+      .overlay-spot[hidden] { display: none; }
+      .overlay-spot img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+      .overlay-spot .ov-cap { background: rgba(8, 8, 10, 0.92); padding: 18px 3.5vw 22px; }
+      .overlay-spot .from { color: var(--gold); font-size: clamp(15px, 1.4vw, 22px); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+      .overlay-spot .msg { font-weight: 800; font-size: clamp(26px, 3.4vw, 52px); line-height: 1.15; overflow-wrap: anywhere; }
 
       @media (prefers-reduced-motion: reduce) {
         .anim-in { animation: none; }
@@ -510,6 +516,13 @@
         <div>
           <div class="from" id="ltFrom"></div>
           <div class="msg" id="ltMsg"></div>
+        </div>
+      </div>
+      <div class="overlay-spot" id="overlaySpot" hidden>
+        <img id="ovSpotImg" alt="" />
+        <div class="ov-cap">
+          <div class="from" id="ovSpotFrom"></div>
+          <div class="msg" id="ovSpotMsg"></div>
         </div>
       </div>
     </div>
@@ -1024,6 +1037,10 @@
         return h + ":" + (m < 10 ? "0" : "") + m + " " + ap;
       }
       var lowerThird = document.getElementById("lowerThird");
+      var overlaySpot = document.getElementById("overlaySpot");
+      var ovSpotImg = document.getElementById("ovSpotImg");
+      var ovSpotFrom = document.getElementById("ovSpotFrom");
+      var ovSpotMsg = document.getElementById("ovSpotMsg");
       var ltImg = document.getElementById("ltImg");
       var ltFrom = document.getElementById("ltFrom");
       var ltMsg = document.getElementById("ltMsg");
@@ -1138,10 +1155,24 @@
         }
       }
       function renderOverlay(cur) {
-        if (!cur) { lowerThird.classList.remove("on"); return; }
+        if (!cur) { lowerThird.classList.remove("on"); overlaySpot.hidden = true; return; }
+        if (cur.photo) {
+          lowerThird.classList.remove("on");
+          overlaySpot.hidden = false;
+          ovSpotImg.src = cur.photo;
+          ovSpotFrom.textContent = cur.name || "";
+          ovSpotFrom.style.display = cur.name ? "block" : "none";
+          if (cur.name) ovSpotFrom.style.color = nameColor(cur.name);
+          ovSpotMsg.textContent = cur.message;
+          overlaySpot.classList.remove("anim-in");
+          void overlaySpot.offsetWidth;
+          overlaySpot.classList.add("anim-in");
+          return;
+        }
+        overlaySpot.hidden = true;
         lowerThird.classList.add("on");
-        lowerThird.classList.toggle("has-photo", !!cur.photo);
-        if (cur.photo) ltImg.src = cur.photo; else ltImg.removeAttribute("src");
+        lowerThird.classList.remove("has-photo");
+        ltImg.removeAttribute("src");
         ltFrom.textContent = cur.name || "";
         ltFrom.style.display = cur.name ? "block" : "none";
         if (cur.name) ltFrom.style.color = nameColor(cur.name);

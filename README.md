@@ -5,7 +5,7 @@ The public web app for DJ SLICK's text-to-screen show. One link, four views:
 - **Guest** (`https://djslickofficial.github.io/text-to-screen-web/`) — guests send a name, a shout-out, and an optional photo. No app, no account, no phone number.
 - **DJ console** (`#/dj`) — the live waiting queue: Approve / Reject, approved list with Show now / Remove, auto-rotate timing, on-screen strip, End night clear-all. **Keep this URL for the DJ only.**
 - **Big Screen** (`#/screen`) — Jammtext-style venue screen: a live feed of approved shout-outs (newest first, photo thumbnails, names in color), a full-screen Picture Rewind spotlight for photos, and a QR slide pointing the crowd at the guest link. Website only, no phone number. The screen name, invite line, QR headline, and spotlight/QR timings are editable from the DJ console ("Big Screen — what it says") and save to Firebase, so the screen picks them up live.
-- **Overlay** (`#/overlay`) — transparent lower-third for capture into MixEmergency via a Syphon browser.
+- **Overlay** (`#/overlay`) — transparent lower-third for capture into MixEmergency via a Syphon browser. Text-only messages show the lower-third; a message with a photo takes over big, full-frame with a caption bar (same as the Big Screen spotlight).
 
 ## How it works
 
