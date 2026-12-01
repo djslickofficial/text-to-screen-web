@@ -249,6 +249,75 @@
       .stage .live.has-photo .photo-bg { animation: kenburns 16s ease-in-out infinite alternate; }
       .stage .live.has-photo .caption .photo-card { animation: kenburns 12s ease-in-out infinite alternate; }
 
+      /* ---------- big screen: Jammtext-style feed + spotlight + QR ---------- */
+      .stage .live .screen-head {
+        position: absolute; top: 0; left: 0; right: 0;
+        display: flex; align-items: baseline; justify-content: space-between; gap: 3vw;
+        padding: 2.4vh 4vw 0;
+      }
+      .screen-head .sh-name {
+        font-family: "Anton", sans-serif; letter-spacing: .08em;
+        font-size: clamp(28px, 4.4vw, 64px); color: var(--accent);
+      }
+      .screen-head .sh-invite {
+        font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+        font-size: clamp(14px, 1.9vw, 26px); color: #fff; text-align: right;
+      }
+      .screen-head .sh-invite b { color: #ff2e88; letter-spacing: .02em; text-transform: none; }
+      .stage .live .screen-body { position: absolute; inset: 0; padding: 11.5vh 4vw 4vh; display: flex; flex-direction: column; }
+      .feed[hidden], .spot[hidden], .qrslide[hidden] { display: none; }
+      .feed { display: flex; flex-direction: column; gap: 2.2vh; overflow: hidden; }
+      .feed-row {
+        display: flex; gap: 2.5vw; align-items: flex-start;
+        background: rgba(255,255,255,.06); border-left: 6px solid transparent;
+        border-radius: 12px; padding: 1.8vh 1.6vw;
+      }
+      .feed-row.now { border-left-color: var(--accent); background: rgba(255,255,255,.1); }
+      .feed-row .fr-body { flex: 1; min-width: 0; }
+      .feed-row .fr-meta {
+        display: flex; justify-content: space-between; gap: 2vw;
+        font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+        font-size: clamp(13px, 1.6vw, 22px); color: #c9c9cf; margin-bottom: 6px;
+      }
+      .feed-row .fr-meta .fr-name { overflow-wrap: anywhere; }
+      .feed-row .fr-meta .fr-time { flex: none; }
+      .feed-row .fr-msg {
+        font-family: "Anton", sans-serif; text-transform: uppercase;
+        font-size: clamp(22px, 3.4vw, 52px); line-height: 1.08; overflow-wrap: anywhere;
+      }
+      .feed-row img.fr-thumb {
+        width: clamp(90px, 11vw, 190px); aspect-ratio: 1; object-fit: cover;
+        flex: none; border-radius: 10px;
+      }
+      .spot { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+      .spot .spot-photo { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+      .spot .spot-photo img { max-width: 100%; max-height: 100%; object-fit: contain; animation: kenburns 12s ease-in-out infinite alternate; }
+      .spot.no-photo { justify-content: center; }
+      .spot.no-photo .spot-photo { display: none; }
+      .spot .spot-cap { background: #000; padding: 2.4vh 0 0; }
+      .spot .spot-cap .from {
+        font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+        font-size: clamp(15px, 2vw, 26px); margin-bottom: 8px;
+      }
+      .spot .spot-cap .msg {
+        font-family: "Anton", sans-serif; text-transform: uppercase;
+        font-size: clamp(26px, 4.6vw, 72px); line-height: 1.05; overflow-wrap: anywhere;
+      }
+      .spot .spot-cap .src { color: #c9c9cf; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: clamp(13px, 1.6vw, 22px); margin-top: 10px; }
+      .qrslide { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 5vw; }
+      .qrslide img { width: min(430px, 34vw); height: auto; background: #fff; padding: 14px; border-radius: 18px; flex: none; }
+      .qrslide .qr-big {
+        font-family: "Anton", sans-serif; text-transform: uppercase;
+        font-size: clamp(30px, 5vw, 76px); line-height: 1.05;
+      }
+      .qrslide .qr-url { margin-top: 18px; font-weight: 800; color: #ff2e88; font-size: clamp(16px, 2.2vw, 30px); overflow-wrap: anywhere; }
+
+      .screen-settings { margin-top: 18px; }
+      .screen-settings .set-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+      .screen-settings .set-row > span { flex: none; width: 130px; font-weight: 700; }
+      .screen-settings .set-row input, .screen-settings .set-row select { flex: 1; min-width: 0; }
+      .screen-settings .save-note { color: var(--ink-soft); font-size: 13px; margin-left: 10px; }
+
       /* ---------- overlay (transparent, for MixEmergency Syphon capture) ---------- */
       body.view-overlay { background: transparent; }
       body.view-overlay .chrome, body.view-overlay main { display: none; }
@@ -368,6 +437,16 @@
         </div>
         <div class="keys-hint">Keys: <b>A</b> approve first · <b>R</b> reject first · <b>S</b> show first approved — new shout-outs ding when Sound is on.</div>
 
+        <div class="card screen-settings">
+          <h2 class="section" style="margin-top:0">Big Screen — what it says</h2>
+          <label class="set-row"><span>Screen name</span><input id="setTitle" maxlength="40" value="DJ SLICK"></label>
+          <label class="set-row"><span>Invite line</span><input id="setInvite" maxlength="60" value="Send a shout-out"></label>
+          <label class="set-row"><span>QR headline</span><input id="setQr" maxlength="80" value="Scan to send a shout-out to this screen"></label>
+          <div class="set-row"><span>Photo spotlight</span><select id="setSpotSecs"><option value="6">6 sec</option><option value="10" selected>10 sec</option><option value="15">15 sec</option><option value="20">20 sec</option></select></div>
+          <div class="set-row"><span>QR slide</span><select id="setQrSecs"><option value="5">5 sec</option><option value="8" selected>8 sec</option><option value="12">12 sec</option><option value="20">20 sec</option></select></div>
+          <button type="button" class="btn primary" id="saveScreenBtn">Save screen settings</button>
+          <span class="save-note" id="screenSaveNote"></span>
+        </div>
         <div class="now-strip" id="nowStrip">
           <span class="tag">On screen</span>
           <img id="nowImg" alt="" hidden />
@@ -399,13 +478,26 @@
         <p>Shout-outs appear here. Open the guest link on your phone and send yours.</p>
       </div>
       <div class="live" id="screenLive">
-        <img class="photo-bg" id="screenBg" alt="" hidden />
-        <div class="scrim"></div>
-        <div class="caption" id="screenCaption">
-          <img class="photo-card" id="screenCard" alt="" />
-          <div>
-            <div class="from" id="screenFrom"></div>
-            <div class="msg" id="screenMsg"></div>
+        <div class="screen-head">
+          <span class="sh-name" id="screenTitle">DJ SLICK</span>
+          <span class="sh-invite"><span id="screenInvite">Send a shout-out</span> &nbsp;<b id="screenGuestUrl"></b></span>
+        </div>
+        <div class="screen-body">
+          <div class="feed" id="screenFeed" hidden></div>
+          <div class="spot" id="screenSpot" hidden>
+            <div class="spot-photo"><img id="spotPhoto" alt="" /></div>
+            <div class="spot-cap">
+              <div class="from" id="spotFrom"></div>
+              <div class="msg" id="spotMsg"></div>
+              <div class="src" id="spotSrc"></div>
+            </div>
+          </div>
+          <div class="qrslide" id="screenQr" hidden>
+            <img id="qrImg" alt="QR code for the guest link" />
+            <div>
+              <div class="qr-big" id="qrHeadline">Scan to send a shout-out to this screen</div>
+              <div class="qr-url" id="qrUrl"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -445,7 +537,8 @@
       function fetchState() {
         return Promise.all([
           dbReq("GET", "/requests"),
-          dbReq("GET", "/screen")
+          dbReq("GET", "/screen"),
+          dbReq("GET", "/settings")
         ]).then(function (res) {
           var map = res[0] || {};
           var list = Object.keys(map).map(function (id) {
@@ -466,7 +559,7 @@
             rotation: s.rotation !== false,
             durationSec: [8, 12, 20, 30].indexOf(s.durationSec) >= 0 ? s.durationSec : 12
           };
-          return { requests: list, screen: screen };
+          return { requests: list, screen: screen, settings: screenSettings(res[2] || {}) };
         });
       }
       function validPhoto(p) {
@@ -523,7 +616,7 @@
       }
       window.addEventListener("hashchange", route);
 
-      dbReq("GET", "/settings").then(function (s) { if (s && s.djPin) djPin = String(s.djPin); }).catch(function () {});
+      dbReq("GET", "/settings").then(function (s) { if (s && s.djPin) djPin = String(s.djPin); loadScreenSettings(s || {}); }).catch(function () {});
       function unlockDj() {
         var input = document.getElementById("djPinInput");
         var err = document.getElementById("djPinError");
@@ -553,6 +646,43 @@
           btn.textContent = "PIN saved";
           setTimeout(function () { btn.textContent = "Change PIN"; btn.disabled = false; }, 2000);
         }).catch(function () { alert("Could not save the PIN — check your connection."); btn.disabled = false; });
+      });
+
+      /* ---------------- big screen settings (editable from the console) ---------------- */
+      var SCREEN_DEFAULTS = { screenTitle: "DJ SLICK", screenInvite: "Send a shout-out", qrHeadline: "Scan to send a shout-out to this screen", spotSecs: 10, qrSecs: 8 };
+      function screenSettings(s) {
+        s = s || {};
+        return {
+          screenTitle: typeof s.screenTitle === "string" && s.screenTitle.trim() ? s.screenTitle : SCREEN_DEFAULTS.screenTitle,
+          screenInvite: typeof s.screenInvite === "string" && s.screenInvite.trim() ? s.screenInvite : SCREEN_DEFAULTS.screenInvite,
+          qrHeadline: typeof s.qrHeadline === "string" && s.qrHeadline.trim() ? s.qrHeadline : SCREEN_DEFAULTS.qrHeadline,
+          spotSecs: [6, 10, 15, 20].indexOf(s.spotSecs) >= 0 ? s.spotSecs : 10,
+          qrSecs: [5, 8, 12, 20].indexOf(s.qrSecs) >= 0 ? s.qrSecs : 8
+        };
+      }
+      function loadScreenSettings(s) {
+        var v = screenSettings(s);
+        document.getElementById("setTitle").value = v.screenTitle;
+        document.getElementById("setInvite").value = v.screenInvite;
+        document.getElementById("setQr").value = v.qrHeadline;
+        document.getElementById("setSpotSecs").value = String(v.spotSecs);
+        document.getElementById("setQrSecs").value = String(v.qrSecs);
+      }
+      document.getElementById("saveScreenBtn").addEventListener("click", function () {
+        var btn = document.getElementById("saveScreenBtn");
+        var note = document.getElementById("screenSaveNote");
+        var body = {
+          screenTitle: document.getElementById("setTitle").value.trim() || SCREEN_DEFAULTS.screenTitle,
+          screenInvite: document.getElementById("setInvite").value.trim() || SCREEN_DEFAULTS.screenInvite,
+          qrHeadline: document.getElementById("setQr").value.trim() || SCREEN_DEFAULTS.qrHeadline,
+          spotSecs: parseInt(document.getElementById("setSpotSecs").value, 10) || 10,
+          qrSecs: parseInt(document.getElementById("setQrSecs").value, 10) || 8
+        };
+        btn.disabled = true;
+        dbReq("PATCH", "/settings", body).then(function () {
+          note.textContent = "Saved — the big screen picks it up in a few seconds.";
+          setTimeout(function () { note.textContent = ""; btn.disabled = false; }, 3000);
+        }).catch(function () { alert("Could not save — check your connection."); btn.disabled = false; });
       });
 
       function ping() {
@@ -863,47 +993,149 @@
       /* ---------------- big screen + overlay ---------------- */
       var screenIdle = document.getElementById("screenIdle");
       var screenLive = document.getElementById("screenLive");
-      var screenBg = document.getElementById("screenBg");
-      var screenCard = document.getElementById("screenCard");
-      var screenFrom = document.getElementById("screenFrom");
-      var screenMsg = document.getElementById("screenMsg");
-      var screenCaption = document.getElementById("screenCaption");
+      var screenGuestUrl = document.getElementById("screenGuestUrl");
+      var screenFeed = document.getElementById("screenFeed");
+      var screenSpot = document.getElementById("screenSpot");
+      var spotPhoto = document.getElementById("spotPhoto");
+      var spotFrom = document.getElementById("spotFrom");
+      var spotMsg = document.getElementById("spotMsg");
+      var spotSrc = document.getElementById("spotSrc");
+      var screenQr = document.getElementById("screenQr");
+      var qrImg = document.getElementById("qrImg");
+      var qrUrl = document.getElementById("qrUrl");
+      var screenTitle = document.getElementById("screenTitle");
+      var screenInvite = document.getElementById("screenInvite");
+      var qrHeadline = document.getElementById("qrHeadline");
+
+      /* Guest link for the big screen: the website, not a phone number. */
+      var GUEST_URL = location.origin + location.pathname;
+      var GUEST_URL_SHORT = GUEST_URL.replace(/^https?:\/\//, "").replace(/\/$/, "");
+      screenGuestUrl.textContent = GUEST_URL_SHORT;
+      qrUrl.textContent = GUEST_URL_SHORT;
+      qrImg.src = "https://api.qrserver.com/v1/create-qr-code/?size=560x560&margin=10&data=" + encodeURIComponent(GUEST_URL);
+
+      function setText(el, v) { if (el && el.textContent !== v) el.textContent = v; }
+      function fmtTime(ts) {
+        if (!ts) return "";
+        var d = new Date(ts);
+        var h = d.getHours(), m = d.getMinutes();
+        var ap = h >= 12 ? "PM" : "AM";
+        h = h % 12; if (h === 0) h = 12;
+        return h + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+      }
       var lowerThird = document.getElementById("lowerThird");
       var ltImg = document.getElementById("ltImg");
       var ltFrom = document.getElementById("ltFrom");
       var ltMsg = document.getElementById("ltMsg");
       var lastShownKey = "__none__";
 
+      var feedSig = "";
+      var screenKey = "__none__";
       function refreshStage() {
         if (currentView !== "screen" && currentView !== "overlay") return;
         fetchState().then(function (state) {
           setConn("live", "Live");
+          if (currentView === "screen") { renderScreen(state); return; }
           var cur = pickCurrent(state);
           var key = cur ? cur.id + "|" + cur.message + "|" + cur.name : "__idle__";
           if (key === lastShownKey) return;
           lastShownKey = key;
-          if (currentView === "screen") renderScreen(cur);
-          else renderOverlay(cur);
+          renderOverlay(cur);
         }).catch(function (e) { handleDbError(e); });
       }
-      function renderScreen(cur) {
-        if (!cur) {
-          screenLive.classList.remove("on");
-          screenIdle.style.display = "flex";
-          return;
+      function showScreenMode(mode) {
+        screenFeed.hidden = mode !== "feed";
+        screenSpot.hidden = mode !== "spot";
+        screenQr.hidden = mode !== "qr";
+      }
+      function renderFeed(approvedNewest, nowId) {
+        var sig = approvedNewest.map(function (r) { return r.id; }).join(",") + "|" + (nowId || "");
+        if (sig === feedSig) return;
+        feedSig = sig;
+        while (screenFeed.firstChild) screenFeed.removeChild(screenFeed.firstChild);
+        approvedNewest.slice(0, 6).forEach(function (r) {
+          var row = document.createElement("div");
+          row.className = "feed-row" + (r.id === nowId ? " now" : "");
+          var body = document.createElement("div");
+          body.className = "fr-body";
+          var meta = document.createElement("div");
+          meta.className = "fr-meta";
+          var nm = document.createElement("span");
+          nm.className = "fr-name";
+          nm.textContent = "WEB" + (r.name ? "  \u2022  " + r.name : "");
+          if (r.name) nm.style.color = nameColor(r.name);
+          var tm = document.createElement("span");
+          tm.className = "fr-time";
+          tm.textContent = fmtTime(r.ts);
+          meta.appendChild(nm);
+          meta.appendChild(tm);
+          var msg = document.createElement("div");
+          msg.className = "fr-msg";
+          msg.textContent = r.message;
+          body.appendChild(meta);
+          body.appendChild(msg);
+          row.appendChild(body);
+          if (r.photo) {
+            var th = document.createElement("img");
+            th.className = "fr-thumb";
+            th.src = r.photo;
+            th.alt = "";
+            row.appendChild(th);
+          }
+          screenFeed.appendChild(row);
+        });
+      }
+      /* Jammtext-style big screen: a live feed of approved shout-outs,
+         a full-screen Picture Rewind spotlight for photos, and a QR slide
+         that points the crowd at the website (no phone number). */
+      function renderScreen(state) {
+        setText(screenTitle, state.settings.screenTitle);
+        setText(screenInvite, state.settings.screenInvite);
+        setText(qrHeadline, state.settings.qrHeadline);
+        var approved = state.requests.filter(function (r) { return r.status === "approved"; });
+        approved.sort(function (a, b) { return b.ts - a.ts; });
+        var photos = approved.filter(function (r) { return !!r.photo; });
+        var pinned = null;
+        if (state.screen.currentId) {
+          for (var i = 0; i < approved.length; i++) {
+            if (approved[i].id === state.screen.currentId) pinned = approved[i];
+          }
         }
+        var mode, spotItem = null;
+        if (pinned) { mode = "spot"; spotItem = pinned; }
+        else if (!approved.length) { mode = "qr"; }
+        else if (state.screen.rotation === false) { mode = "qr"; }
+        else {
+          var feedMs = state.screen.durationSec * 1000;
+          var spotMs = state.settings.spotSecs * 1000, qrMs = state.settings.qrSecs * 1000;
+          var cycle = feedMs + (photos.length ? spotMs : 0) + qrMs;
+          var t = Date.now() % cycle;
+          if (t < feedMs) mode = "feed";
+          else if (photos.length && t < feedMs + spotMs) { mode = "spot"; spotItem = photos[0]; }
+          else mode = "qr";
+        }
+        var key = mode + "|" + (spotItem ? spotItem.id : "") + "|" + approved.map(function (r) { return r.id; }).join(",");
         screenIdle.style.display = "none";
         screenLive.classList.add("on");
-        screenLive.classList.toggle("has-photo", !!cur.photo);
-        if (cur.photo) { screenBg.src = cur.photo; screenBg.hidden = false; screenCard.src = cur.photo; }
-        else { screenBg.hidden = true; screenBg.removeAttribute("src"); screenCard.removeAttribute("src"); }
-        screenFrom.textContent = cur.name ? "From " + cur.name : "";
-        screenFrom.style.display = cur.name ? "block" : "none";
-        if (cur.name) screenFrom.style.color = nameColor(cur.name);
-        screenMsg.textContent = cur.message;
-        screenCaption.classList.remove("anim-in");
-        void screenCaption.offsetWidth;
-        screenCaption.classList.add("anim-in");
+        if (key === screenKey && mode !== "feed") return;
+        screenKey = key;
+        showScreenMode(mode);
+        if (mode === "feed") {
+          var now = pickCurrent(state);
+          renderFeed(approved, now ? now.id : null);
+        } else if (mode === "spot" && spotItem) {
+          screenSpot.classList.toggle("no-photo", !spotItem.photo);
+          if (spotItem.photo) spotPhoto.src = spotItem.photo;
+          else spotPhoto.removeAttribute("src");
+          spotFrom.textContent = spotItem.name ? "From " + spotItem.name : "";
+          spotFrom.style.display = spotItem.name ? "block" : "none";
+          if (spotItem.name) spotFrom.style.color = nameColor(spotItem.name);
+          spotMsg.textContent = spotItem.message;
+          spotSrc.textContent = "WEB" + (spotItem.ts ? "  \u2022  " + fmtTime(spotItem.ts) : "");
+          screenSpot.classList.remove("anim-in");
+          void screenSpot.offsetWidth;
+          screenSpot.classList.add("anim-in");
+        }
       }
       function renderOverlay(cur) {
         if (!cur) { lowerThird.classList.remove("on"); return; }
