@@ -1,4 +1,4 @@
-# Text-to-Screen Web
+# ShoutBooth Web
 
 The public web app for DJ SLICK's text-to-screen show. One link, four views:
 
