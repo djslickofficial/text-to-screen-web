@@ -1,0 +1,22 @@
+# Text-to-Screen Web
+
+The public web app for DJ SLICK's text-to-screen show. One link, four views:
+
+- **Guest** (`https://djslick509-dotcom.github.io/text-to-screen-web/`) — guests send a name, a shout-out, and an optional photo. No app, no account, no phone number.
+- **DJ console** (`#/dj`) — the live waiting queue: Approve / Reject, approved list with Show now / Remove, auto-rotate timing, on-screen strip, End night clear-all. **Keep this URL for the DJ only.**
+- **Big Screen** (`#/screen`) — full-screen display for the venue screen; rotates approved shout-outs.
+- **Overlay** (`#/overlay`) — transparent lower-third for capture into MixEmergency via a Syphon browser.
+
+## How it works
+
+- Hosted free on GitHub Pages (this repo, `main` branch, root).
+- Live queue in Firebase Realtime Database, project `text-to-screen` (`text-to-screen-a5f01`):
+  `https://text-to-screen-a5f01-default-rtdb.firebaseio.com`
+- The page talks to the database directly over its REST API — no server code, no login.
+- The Mac app takes this same base link in Setup → "Guest link (web)"; its QR code then points guests here.
+
+## Notes
+
+- The database is in test mode (open read/write) until **Dec 30, 2026**. Before then, set rules that fit a public guest book (open writes for submissions, DJ approval gates what shows on screen).
+- The DJ console has **no PIN** in this build — anyone with the `#/dj` link can approve or delete. Give guests only the base link.
+- Photos are compressed in the browser (max 1024px JPEG) before upload.
