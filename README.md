@@ -2,7 +2,7 @@
 
 The public web app for DJ SLICK's text-to-screen show. One link, four views:
 
-- **Guest** (`https://djslick509-dotcom.github.io/text-to-screen-web/`) — guests send a name, a shout-out, and an optional photo. No app, no account, no phone number.
+- **Guest** (`https://djslickofficial.github.io/text-to-screen-web/`) — guests send a name, a shout-out, and an optional photo. No app, no account, no phone number.
 - **DJ console** (`#/dj`) — the live waiting queue: Approve / Reject, approved list with Show now / Remove, auto-rotate timing, on-screen strip, End night clear-all. **Keep this URL for the DJ only.**
 - **Big Screen** (`#/screen`) — full-screen display for the venue screen; rotates approved shout-outs.
 - **Overlay** (`#/overlay`) — transparent lower-third for capture into MixEmergency via a Syphon browser.
