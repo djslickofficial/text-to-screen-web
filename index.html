@@ -168,9 +168,9 @@
         border-radius: var(--radius); padding: 14px 16px; font-weight: 600; margin-bottom: 22px;
       }
       .locked-banner.show { display: block; }
-      #djLockOverlay { position: fixed; inset: 0; background: var(--bg); z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; }
-      #djLockOverlay.show { display: flex; }
-      #djLockOverlay .card { max-width: 420px; width: 100%; text-align: center; }
+      #djLockOverlay, #screenLockOverlay { position: fixed; inset: 0; background: var(--bg); z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px; }
+      #djLockOverlay.show, #screenLockOverlay.show { display: flex; }
+      #djLockOverlay .card, #screenLockOverlay .card { max-width: 420px; width: 100%; text-align: center; }
       .now-strip {
         display: none; align-items: center; gap: 14px;
         background: var(--chrome); color: #f4f1e8;
@@ -417,7 +417,6 @@
             <input type="password" id="djPinInput" placeholder="PIN" inputmode="numeric" maxlength="12" style="text-align:center;font-size:20px;letter-spacing:6px">
             <button type="button" class="btn primary" id="djUnlockBtn" style="width:100%;margin-top:12px">Unlock</button>
             <p id="djPinError" style="color:var(--danger);font-weight:700;display:none;margin-top:10px">Wrong PIN.</p>
-            <p style="color:var(--ink-soft);font-size:13px;margin-top:12px">Default PIN is 1234 — change it from the console once you're in.</p>
           </div>
         </div>
         <h1 class="display">DJ Console</h1>
@@ -529,6 +528,15 @@
       </div>
     </div>
 
+      <div id="screenLockOverlay">
+        <div class="card">
+          <h2>DJ sign-in</h2>
+          <p class="lede" style="text-align:center">This screen is for the DJ only. Enter the PIN to open it.</p>
+          <input type="password" id="screenPinInput" placeholder="PIN" inputmode="numeric" maxlength="12" style="text-align:center;font-size:20px;letter-spacing:6px">
+          <button type="button" class="btn primary" id="screenUnlockBtn" style="width:100%;margin-top:12px">Unlock</button>
+          <p id="screenPinError" style="color:var(--danger);font-weight:700;display:none;margin-top:10px">Wrong PIN.</p>
+        </div>
+      </div>
     <script>
       "use strict";
       var DB = "https://text-to-screen-a5f01-default-rtdb.firebaseio.com";
@@ -626,7 +634,7 @@
         }
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         if (v === "dj") { document.getElementById("djLockOverlay").classList.toggle("show", !djUnlocked); if (djUnlocked) { refreshConsole(); pollTimer = setInterval(refreshConsole, 2500); } }
-        if (v === "screen" || v === "overlay") { refreshStage(); pollTimer = setInterval(refreshStage, 1500); }
+        if (v === "screen" || v === "overlay") { document.getElementById("screenLockOverlay").classList.toggle("show", !djUnlocked); if (djUnlocked) { refreshStage(); pollTimer = setInterval(refreshStage, 1500); } }
         if (v === "guest") { ping(); }
       }
       window.addEventListener("hashchange", route);
@@ -650,6 +658,24 @@
       }
       document.getElementById("djUnlockBtn").addEventListener("click", unlockDj);
       document.getElementById("djPinInput").addEventListener("keydown", function (e) { if (e.key === "Enter") unlockDj(); });
+      function unlockScreen() {
+        var input = document.getElementById("screenPinInput");
+        var err = document.getElementById("screenPinError");
+        if (input.value.trim() === djPin) {
+          djUnlocked = true;
+          sessionStorage.setItem("tts-dj", "1");
+          document.getElementById("screenLockOverlay").classList.remove("show");
+          err.style.display = "none";
+          input.value = "";
+          route();
+        } else {
+          err.style.display = "block";
+          input.value = "";
+          input.focus();
+        }
+      }
+      document.getElementById("screenUnlockBtn").addEventListener("click", unlockScreen);
+      document.getElementById("screenPinInput").addEventListener("keydown", function (e) { if (e.key === "Enter") unlockScreen(); });
       document.getElementById("changePinBtn").addEventListener("click", function () {
         var next = document.getElementById("newPinInput").value.trim();
         if (next.length < 4) { alert("PIN needs at least 4 digits."); return; }
@@ -1060,6 +1086,7 @@
       var screenKey = "__none__";
       function refreshStage() {
         if (currentView !== "screen" && currentView !== "overlay") return;
+        if (!djUnlocked) return;
         fetchState().then(function (state) {
           setConn("live", "Live");
           document.documentElement.style.setProperty("--photo-op", state.settings.photoOpacity);
