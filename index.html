@@ -414,6 +414,25 @@
           <button type="submit" class="btn primary big" id="sendBtn">Send to DJ Slick</button>
         </form>
 
+        <form class="card" id="songRequestForm" hidden novalidate>
+          <h2>Request a song</h2>
+          <p class="hint">This goes to the DJ, not the big screen.</p>
+          <div class="field">
+            <label for="requestName">Your name (optional)</label>
+            <input id="requestName" maxlength="40" autocomplete="name" />
+          </div>
+          <div class="field">
+            <label for="songTitle">Song title</label>
+            <input id="songTitle" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="songArtist">Artist (optional)</label>
+            <input id="songArtist" maxlength="120" />
+          </div>
+          <p class="hint" id="songStatus" role="status"></p>
+          <button type="submit" class="btn primary" id="songSend">Send song request</button>
+        </form>
+
         <div class="card success-panel" id="successPanel" hidden>
           <div class="check" aria-hidden="true">
             <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5L20 6.5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -587,7 +606,7 @@
       var djPin = "1234";
       var djUnlocked = sessionStorage.getItem("tts-dj") === "1";
       function dbReq(method, path, body) {
-        var opts = { method: method, headers: { "Content-Type": "application/json" } };
+        var opts = { method: method, cache: "no-store", headers: { "Content-Type": "application/json" } };
         if (body !== undefined) opts.body = JSON.stringify(body);
         return fetch(DB + path + ".json", opts).then(function (r) {
           if (r.status === 401 || r.status === 403) {
@@ -611,7 +630,8 @@
               id: id,
               name: typeof r.name === "string" ? r.name : "",
               message: typeof r.message === "string" ? r.message : "",
-              photo: validPhoto(r.photo),
+              photo: r.kind === "songRequest" ? "" : validPhoto(r.photo),
+              songRequest: r.kind === "songRequest",
               status: r.status === "approved" ? "approved" : "pending",
               ts: typeof r.ts === "number" ? r.ts : 0
             };
@@ -632,7 +652,7 @@
         return /^data:image\/(jpeg|jpg|png|webp);base64,/.test(p) ? p : "";
       }
       function pickCurrent(state) {
-        var approved = state.requests.filter(function (r) { return r.status === "approved"; });
+        var approved = state.requests.filter(function (r) { return r.status === "approved" && !r.songRequest; });
         if (state.screen.currentId) {
           for (var i = 0; i < approved.length; i++) {
             if (approved[i].id === state.screen.currentId) return approved[i];
@@ -676,7 +696,7 @@
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         if (v === "dj") { document.getElementById("djLockOverlay").classList.toggle("show", !djUnlocked); if (djUnlocked) { refreshConsole(); pollTimer = setInterval(refreshConsole, 2500); } }
         if (v === "screen" || v === "overlay") { document.getElementById("screenLockOverlay").classList.toggle("show", !djUnlocked); if (djUnlocked) { refreshStage(); pollTimer = setInterval(refreshStage, 1500); } }
-        if (v === "guest") { ping(); }
+        if (v === "guest") { ping(); refreshSongIntake(); pollTimer = setInterval(refreshSongIntake, 5000); }
       }
       window.addEventListener("hashchange", route);
 
@@ -874,6 +894,49 @@
         fMsg.focus();
       });
 
+      /* ---------------- song requests (separate from public shout-outs) ---------------- */
+      var requestForm = document.getElementById("songRequestForm");
+      var requestStatus = document.getElementById("songStatus");
+      var songSend = document.getElementById("songSend");
+      var songTitleInput = document.getElementById("songTitle");
+      var songArtistInput = document.getElementById("songArtist");
+      var intakeVersion = 0;
+      function checkSongIntake() {
+        return dbReq("GET", "/guestIntake/songRequestsEnabled").then(function (enabled) { return enabled === true; });
+      }
+      function refreshSongIntake() {
+        var version = ++intakeVersion;
+        checkSongIntake().then(function (enabled) {
+          if (version === intakeVersion) requestForm.hidden = !enabled;
+        }).catch(function () { if (version === intakeVersion) requestForm.hidden = true; });
+      }
+      requestForm.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        if (songSend.disabled) return;
+        var title = songTitleInput.value.trim();
+        var artist = songArtistInput.value.trim();
+        if (!title) { requestStatus.textContent = "Enter a song title."; songTitleInput.focus(); return; }
+        songSend.disabled = true;
+        requestStatus.textContent = "Sending…";
+        checkSongIntake().then(function (enabled) {
+          if (!enabled) {
+            requestStatus.textContent = "Song requests are paused.";
+            requestForm.hidden = true;
+            return;
+          }
+          return dbReq("POST", "/requests", {
+            kind: "songRequest",
+            name: document.getElementById("requestName").value.trim(),
+            message: artist ? title + " · " + artist : title,
+            songTitle: title, songArtist: artist, status: "pending", ts: Date.now()
+          }).then(function () {
+            songTitleInput.value = ""; songArtistInput.value = "";
+            requestStatus.textContent = "Your song request was sent to DJ Slick.";
+          });
+        }).catch(function () { requestStatus.textContent = "Sorry, that request didn’t send. Try again."; })
+          .then(function () { songSend.disabled = false; });
+      });
+
       /* ---------------- DJ console ---------------- */
       var pendingList = document.getElementById("pendingList");
       var approvedList = document.getElementById("approvedList");
@@ -942,7 +1005,7 @@
           card.appendChild(img);
         }
         var body = el("div", "body");
-        body.appendChild(el("div", "msg", r.message));
+        body.appendChild(el("div", "msg", r.songRequest ? "Song request: " + r.message : r.message));
         var meta = el("div", "meta");
         if (r.name) { var nm = el("span", null, r.name + " · "); nm.style.color = nameColor(r.name); nm.style.fontWeight = "700"; meta.appendChild(nm); }
         meta.appendChild(document.createTextNode(timeAgo(r.ts)));
@@ -973,7 +1036,8 @@
               return p;
             });
           });
-          actions.appendChild(sh); actions.appendChild(rm);
+          if (!r.songRequest) actions.appendChild(sh);
+          actions.appendChild(rm);
         }
         body.appendChild(actions);
         card.appendChild(body);
@@ -1195,7 +1259,7 @@
          picture is only a jump to the front of the line, never a hold:
          the pin is released after 6 seconds (see refreshStage). */
       function computeCycle(state) {
-        var approved = state.requests.filter(function (r) { return r.status === "approved"; });
+        var approved = state.requests.filter(function (r) { return r.status === "approved" && !r.songRequest; });
         approved.sort(function (a, b) { return b.ts - a.ts; });
         var photos = approved.filter(function (r) { return !!r.photo; });
         var pinned = null;
@@ -1232,7 +1296,7 @@
         setText(qrHeadline, state.settings.qrHeadline);
         /* A photo that just got approved jumps the spotlight queue. */
         state.requests.forEach(function (r) {
-          if (r.status === "approved" && r.photo && !seenPhotoIds[r.id]) { seenPhotoIds[r.id] = true; newPhotoQueue.push(r.id); }
+          if (r.status === "approved" && !r.songRequest && r.photo && !seenPhotoIds[r.id]) { seenPhotoIds[r.id] = true; newPhotoQueue.push(r.id); }
         });
         var cyc = computeCycle(state);
         var mode = cyc.mode, spotItem = cyc.spotItem, approved = cyc.approved;
