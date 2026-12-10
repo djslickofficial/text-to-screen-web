@@ -390,6 +390,11 @@
         <h1 class="display">Get on the big screen</h1>
         <p class="lede">Send DJ Slick a shout-out or a photo. Every message is approved by the DJ before it goes up — keep it fun, keep it clean.</p>
 
+        <section class="card" id="genrePoll" hidden aria-labelledby="genrePrompt">
+          <h2 id="genrePrompt">What should I play next?</h2>
+          <div id="genreChoices" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px"></div>
+          <p class="hint" id="genreVoteStatus" role="status"></p>
+        </section>
         <form class="card" id="guestForm" novalidate>
           <div class="form-error" id="formError" role="alert"></div>
           <div class="field">
@@ -696,7 +701,7 @@
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         if (v === "dj") { document.getElementById("djLockOverlay").classList.toggle("show", !djUnlocked); if (djUnlocked) { refreshConsole(); pollTimer = setInterval(refreshConsole, 2500); } }
         if (v === "screen" || v === "overlay") { document.getElementById("screenLockOverlay").classList.toggle("show", !djUnlocked); if (djUnlocked) { refreshStage(); pollTimer = setInterval(refreshStage, 1500); } }
-        if (v === "guest") { ping(); refreshSongIntake(); pollTimer = setInterval(refreshSongIntake, 5000); }
+        if (v === "guest") { ping(); refreshSongIntake(); refreshGenrePoll(); pollTimer = setInterval(function () { refreshSongIntake(); refreshGenrePoll(); }, 4000); }
       }
       window.addEventListener("hashchange", route);
 
@@ -936,6 +941,83 @@
         }).catch(function () { requestStatus.textContent = "Sorry, that request didn’t send. Try again."; })
           .then(function () { songSend.disabled = false; });
       });
+
+
+          var pollCard = document.getElementById('genrePoll');
+          var genreChoices = document.getElementById('genreChoices');
+          var genreVoteStatus = document.getElementById('genreVoteStatus');
+          var pollKey = '';
+          var voteBusy = false;
+          var localPollID = '';
+          function voterForPoll(id) {
+            try {
+              var saved = localStorage.getItem('shoutbooth-genre-token-' + id);
+              if (saved) return saved;
+            } catch (_) {}
+            if (!localPollID) {
+              var bytes = crypto.getRandomValues(new Uint8Array(16));
+              bytes[6] = (bytes[6] & 15) | 64;
+              bytes[8] = (bytes[8] & 63) | 128;
+              var hex = Array.from(bytes, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+              localPollID = hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+            }
+            try { localStorage.setItem('shoutbooth-genre-token-' + id, localPollID); } catch (_) {}
+            return localPollID;
+          }
+          function alreadyVoted(id) {
+            try { return localStorage.getItem('shoutbooth-genre-sent-' + id) === 'yes'; } catch (_) { return false; }
+          }
+          function markVoted(id) {
+            try { localStorage.setItem('shoutbooth-genre-sent-' + id, 'yes'); } catch (_) {}
+          }
+          function drawGenrePoll(poll) {
+            if (!poll || typeof poll.id !== 'string' || !Array.isArray(poll.choices) || poll.choices.length < 2
+                || poll.choices.length > 12 || !(poll.closesAt > Date.now())) {
+              pollCard.hidden = true; pollKey = ''; return;
+            }
+            pollCard.hidden = false;
+            if (pollKey === poll.id) return;
+            pollKey = poll.id;
+            localPollID = '';
+            voteBusy = false;
+            genreChoices.replaceChildren();
+            genreVoteStatus.textContent = alreadyVoted(poll.id) ? 'Vote counted.' : 'Tap one genre to vote.';
+            poll.choices.forEach(function (choice, index) {
+              var button = document.createElement('button');
+              button.type = 'button'; button.className = 'btn primary';
+              button.textContent = choice;
+              button.disabled = alreadyVoted(poll.id);
+              button.addEventListener('click', function () {
+                if (voteBusy || alreadyVoted(poll.id)) return;
+                voteBusy = true;
+                Array.from(genreChoices.children).forEach(function (b) { b.disabled = true; });
+                sendGenreVote({voter: voterForPoll(poll.id), poll: poll.id, choice: index}).then(function (sent) {
+                  if (sent) markVoted(poll.id);
+                  if (pollKey !== poll.id) return;
+                  genreVoteStatus.textContent = sent ? 'Vote counted.' : 'Voting changed. Refresh to see the current poll.';
+                  if (!sent) Array.from(genreChoices.children).forEach(function (b) { b.disabled = false; });
+                  voteBusy = false;
+                }).catch(function () {
+                  if (pollKey !== poll.id) return;
+                  genreVoteStatus.textContent = 'Couldn’t send your vote. Try again.';
+                  Array.from(genreChoices.children).forEach(function (b) { b.disabled = false; });
+                  voteBusy = false;
+                });
+              });
+              genreChoices.appendChild(button);
+            });
+          }
+
+      function refreshGenrePoll() {
+        dbReq('GET', '/genrePoll/current').then(drawGenrePoll).catch(function () { drawGenrePoll(null); });
+      }
+      function sendGenreVote(ballot) {
+        return dbReq('GET', '/genrePoll/current').then(function (fresh) {
+          if (!fresh || fresh.id !== ballot.poll || !(fresh.closesAt > Date.now())) return false;
+          if (!/^[0-9a-f-]{36}$/i.test(ballot.poll) || !/^[0-9a-f-]{36}$/i.test(ballot.voter)) return false;
+          return dbReq('PUT', '/genrePoll/ballots/' + ballot.poll + '/' + ballot.voter, ballot).then(function () { return true; });
+        });
+      }
 
       /* ---------------- DJ console ---------------- */
       var pendingList = document.getElementById("pendingList");
