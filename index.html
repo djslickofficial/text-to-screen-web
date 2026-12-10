@@ -149,6 +149,12 @@
       .success-panel h2 { font-family: "Anton", sans-serif; font-weight: 400; text-transform: uppercase; font-size: 30px; margin: 0 0 8px; }
       .success-panel p { color: var(--ink-soft); margin: 0 auto 20px; max-width: 44ch; }
 
+      .guest-socials { margin-top: 16px; text-align: center; }
+      .guest-socials .lede { margin: 0 auto 14px; }
+      .guest-social-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+      .guest-social-links .btn { min-height: 44px; }
+      .guest-social-links .btn:hover { border-color: var(--accent); }
+
       /* ---------- console ---------- */
       .toolbar {
         display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
@@ -416,6 +422,19 @@
           <p>DJ Slick reviews every shout-out. If yours gets approved, watch the big screen — you're up.</p>
           <button type="button" class="btn primary" id="againBtn">Send another</button>
         </div>
+
+        <section class="card guest-socials" aria-labelledby="guestSocialHeading">
+          <h2 class="section" id="guestSocialHeading">Follow DJ Slick</h2>
+          <p class="lede">Catch live sets, new mixes, and upcoming events.</p>
+          <div class="guest-social-links">
+            <a class="btn" href="https://www.instagram.com/djslickofficial/" target="_blank" rel="noopener noreferrer">Instagram</a>
+            <a class="btn" href="https://www.tiktok.com/@dj_slickofficial" target="_blank" rel="noopener noreferrer">TikTok</a>
+            <a class="btn" href="https://www.facebook.com/DJSLICKOFFICIAL" target="_blank" rel="noopener noreferrer">Facebook</a>
+            <a class="btn" href="https://www.mixcloud.com/djslickofficial/" target="_blank" rel="noopener noreferrer">Mixcloud</a>
+            <a class="btn" href="https://dj-slickofficial.littleflamingo64.chatgpt.site/#socials" target="_blank" rel="noopener noreferrer" aria-label="Discord via the DJ Slick website">Discord</a>
+            <a class="btn" href="https://linktr.ee/DJSLICKOFFICIAL" target="_blank" rel="noopener noreferrer">More links</a>
+          </div>
+        </section>
 
         <div class="card" style="margin-top:16px;text-align:center">
           <h2 style="margin:0 0 4px">Tip DJ Slick</h2>
